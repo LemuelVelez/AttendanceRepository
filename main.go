@@ -20,6 +20,7 @@ import (
 	redisstore "attendance-repository/database/redis"
 	"attendance-repository/middleware"
 	"attendance-repository/model"
+	"attendance-repository/service"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
@@ -190,7 +191,26 @@ func buildRouter(cfg config.Config, postgresStore *postgresstore.Store, redisSto
 	repositoryController := controller.NewRepositoryController(cfg, postgresStore, redisStore)
 	penalyzeSyncController := controller.NewPenalyzeSyncController(cfg, postgresStore)
 
+	scannerSyncController := controller.NewScannerSyncController(cfg, postgresStore, service.NewNotifier(cfg))
 	api := router.Group("/api")
+	scannerCors := func(c *gin.Context) {
+		c.Header("Access-Control-Allow-Origin", "*")
+		c.Header("Access-Control-Allow-Headers", "Content-Type, X-Scanner-Key")
+		c.Header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		if c.Request.Method == http.MethodOptions {
+			c.AbortWithStatus(http.StatusNoContent)
+			return
+		}
+		c.Next()
+	}
+	api.OPTIONS("/scanner-sync/*path", scannerCors)
+	scannerSync := api.Group("/scanner-sync", scannerCors, authMiddleware.RequireScannerKey())
+	scannerSync.GET("/ping", scannerSyncController.Ping)
+	scannerSync.POST("/devices", scannerSyncController.RegisterDevice)
+	scannerSync.GET("/devices/:deviceId/status", scannerSyncController.DeviceStatus)
+	scannerSync.POST("/batches", scannerSyncController.StartBatch)
+	scannerSync.POST("/batches/:batchId/records", scannerSyncController.UploadRecords)
+	scannerSync.POST("/batches/:batchId/complete", scannerSyncController.CompleteBatch)
 	api.GET("/health", func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
 		defer cancel()

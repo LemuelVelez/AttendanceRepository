@@ -232,10 +232,13 @@ func (s *Store) MigrateWithProgress(ctx context.Context, progress func(Migration
 					&model.UploadRow{},
 					&model.RepositoryDeleteRequest{},
 					&model.PenalyzeSyncState{},
+					&model.ScannerDevice{},
+					&model.ScannerSyncBatch{},
+					&model.ScannerAttendanceRecord{},
 				); err != nil {
 					return "", fmt.Errorf("auto migrate models: %w", err)
 				}
-				return "users, uploads, upload_sheets, upload_rows, repository_delete_requests, and penalyze_sync_states synchronized", nil
+				return "users, uploads, upload_sheets, upload_rows, repository_delete_requests, penalyze_sync_states and scanner sync tables synchronized", nil
 			},
 		},
 		{
@@ -477,6 +480,7 @@ func (s *Store) SaveRepository(ctx context.Context, upload model.Upload, workboo
 				"size_bytes",
 				"sheet_count",
 				"row_count",
+				"source",
 			}),
 		}).Create(&metadata).Error; err != nil {
 			return fmt.Errorf("save repository metadata: %w", err)

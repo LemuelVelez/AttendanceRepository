@@ -119,3 +119,19 @@ func (a *Auth) resolveUser(c *gin.Context) (model.User, bool) {
 	}
 	return user, true
 }
+
+func (a *Auth) RequireScannerKey() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		key := a.cfg.ScannerSyncKey
+		if key == "" {
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "scanner sync disabled"})
+			return
+		}
+		supplied := strings.TrimSpace(c.GetHeader("X-Scanner-Key"))
+		if subtle.ConstantTimeCompare([]byte(supplied), []byte(key)) != 1 {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid scanner key"})
+			return
+		}
+		c.Next()
+	}
+}

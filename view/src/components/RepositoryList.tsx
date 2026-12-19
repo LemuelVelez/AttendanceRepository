@@ -484,6 +484,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
                             <p className="min-w-0 flex-1 line-clamp-2 break-words font-semibold [overflow-wrap:anywhere] sm:line-clamp-none" title={upload.originalName}>
                               {upload.originalName}
                             </p>
+                            {upload.source === "scanner" && <Badge variant="outline">Scanner Sync</Badge>}
                             {upload.deletionRequested ? <Badge className="shrink-0" variant="secondary">Deletion requested</Badge> : null}
                             {upload.penalyzeStatus === "uploaded" ? (
                               <Badge className="shrink-0 border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-700 dark:text-white" title={upload.penalyzeUploadedBy ? `Marked by ${upload.penalyzeUploadedBy}` : undefined}>Uploaded to Penalyze ✓</Badge>

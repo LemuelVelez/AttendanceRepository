@@ -8,6 +8,11 @@ import (
 )
 
 type Config struct {
+	ScannerSyncKey          string
+	FirebaseProjectID       string
+	FirebaseCredentialsFile string
+	FirebaseCredentialsJSON string
+
 	Port                   string
 	JWTSecret              string
 	AuthCookieName         string
@@ -31,6 +36,11 @@ func Load() Config {
 	}
 
 	return Config{
+		ScannerSyncKey:          env("SCANNER_SYNC_KEY", ""),
+		FirebaseProjectID:       env("FIREBASE_PROJECT_ID", ""),
+		FirebaseCredentialsFile: env("FIREBASE_CREDENTIALS_FILE", ""),
+		FirebaseCredentialsJSON: env("FIREBASE_CREDENTIALS_JSON", ""),
+
 		Port:                   env("PORT", "8080"),
 		JWTSecret:              env("JWT_SECRET", "replace-this-secret"),
 		AuthCookieName:         env("AUTH_COOKIE_NAME", "attendance_token"),

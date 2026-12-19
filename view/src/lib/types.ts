@@ -13,6 +13,7 @@ export type WorkbookSheet = {
 }
 
 export type UploadRecord = {
+  source: "upload" | "scanner"
   id: string
   originalName: string
   representativeName: string

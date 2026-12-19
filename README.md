@@ -242,3 +242,9 @@ go mod download
 ├── go.mod                  Go module definition
 └── package.json            Root workspace scripts
 ```
+
+## SSG Scanner ↔ AttendanceRepository sync
+
+Set `SCANNER_SYNC_KEY` to the same value as the mobile `EXPO_PUBLIC_SCANNER_SYNC_KEY`. The mobile app requires an upload college selection before starting each sync; `POST /api/scanner-sync/batches` accepts `uploadCollege` and saves it on the batch. `SCANNER_UPLOAD_COLLEGE` is no longer used. The selected college applies to repository workbooks receiving records, not to students’ original QR college values. Syncing additional records for the same device and event into a different college moves the existing workbook to the selected college; deletion-only rebuilds preserve the existing college. Deploy the updated server and mobile app together, since older scanner builds do not send `uploadCollege`. Create a Firebase Android app for `com.lem07.ssgqrcodescanner`, put its `google-services.json` in the mobile root, and configure `FIREBASE_PROJECT_ID` and a service-account credential via `FIREBASE_CREDENTIALS_JSON` (preferred over `FIREBASE_CREDENTIALS_FILE`). Restart the server after changing environment variables. Notifications are optional; sync works without them. The mobile public key is embedded in the app, so treat it as a shared integration credential, not individual authentication. PostgreSQL and Redis must be available.
+
+Before rebuilding or deploying, run `go mod tidy` on a network-enabled machine to resolve Firebase Admin SDK dependencies and regenerate `go.sum`. Dependency download was blocked in the delivery environment. No tests or build verification were run.
