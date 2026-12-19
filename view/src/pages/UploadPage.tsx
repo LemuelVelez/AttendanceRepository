@@ -7,10 +7,32 @@ import { RepositoryList } from "@/components/RepositoryList"
 import { UploadWizard } from "@/components/UploadWizard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useAuth } from "@/contexts/AuthContext"
 import { api } from "@/lib/api"
 import type { UploadRecord } from "@/lib/types"
+
+const months = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+]
+
+const uploadDateFormatter = new Intl.DateTimeFormat("en-PH", {
+  year: "numeric",
+  month: "numeric",
+  timeZone: "Asia/Manila",
+})
+
+function getUploadMonthYear(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+
+  const parts = uploadDateFormatter.formatToParts(date)
+  const month = parts.find((part) => part.type === "month")?.value
+  const year = parts.find((part) => part.type === "year")?.value
+  return month && year ? { month, year } : null
+}
 
 export function UploadPage() {
   const { user } = useAuth()
@@ -18,6 +40,8 @@ export function UploadPage() {
   const [loading, setLoading] = React.useState(true)
   const [collegeFilter, setCollegeFilter] = React.useState("all")
   const [eventSearch, setEventSearch] = React.useState("")
+  const [monthFilter, setMonthFilter] = React.useState("all")
+  const [yearFilter, setYearFilter] = React.useState("all")
 
   const refresh = React.useCallback(async () => {
     setLoading(true)
@@ -40,21 +64,45 @@ export function UploadPage() {
     [uploads],
   )
 
+  const uploadDates = React.useMemo(
+    () => new Map(uploads.map((upload) => [upload.id, getUploadMonthYear(upload.uploadedAt)])),
+    [uploads],
+  )
+
+  const years = React.useMemo(() => {
+    const availableYears = new Set<string>()
+    uploadDates.forEach((date) => {
+      if (date) availableYears.add(date.year)
+    })
+    if (yearFilter !== "all") availableYears.add(yearFilter)
+    return Array.from(availableYears).sort((a, b) => Number(b) - Number(a))
+  }, [uploadDates, yearFilter])
+
   const searchTerms = React.useMemo(
     () => eventSearch.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean),
     [eventSearch],
   )
-  const hasActiveFilters = collegeFilter !== "all" || searchTerms.length > 0
+  const hasActiveFilters = collegeFilter !== "all" || monthFilter !== "all" || yearFilter !== "all" || searchTerms.length > 0
+
+  const clearFilters = () => {
+    setEventSearch("")
+    setCollegeFilter("all")
+    setMonthFilter("all")
+    setYearFilter("all")
+  }
 
   const filteredUploads = React.useMemo(
     () => uploads.filter((upload) => {
       if (collegeFilter !== "all" && upload.college !== collegeFilter) return false
+      const date = uploadDates.get(upload.id)
+      if (monthFilter !== "all" && date?.month !== monthFilter) return false
+      if (yearFilter !== "all" && date?.year !== yearFilter) return false
       const searchableText = [upload.originalName, upload.college, upload.representativeName]
         .join(" ")
         .toLocaleLowerCase()
       return searchTerms.every((term) => searchableText.includes(term))
     }),
-    [collegeFilter, uploads, searchTerms],
+    [collegeFilter, monthFilter, yearFilter, uploads, uploadDates, searchTerms],
   )
 
   return (
@@ -77,47 +125,86 @@ export function UploadPage() {
               Refresh
             </Button>
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative w-full sm:max-w-md sm:flex-1">
-              <label htmlFor="event-search" className="sr-only">Search uploaded events</label>
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="event-search"
-                type="search"
-                value={eventSearch}
-                onChange={(event) => setEventSearch(event.target.value)}
-                placeholder="Search uploaded events..."
-                className="pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
-              />
-              {eventSearch ? (
-                <button
-                  type="button"
-                  onClick={() => setEventSearch("")}
-                  aria-label="Clear event search"
-                  className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              ) : null}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="event-search">Search events</Label>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="event-search"
+                  type="search"
+                  value={eventSearch}
+                  onChange={(event) => setEventSearch(event.target.value)}
+                  placeholder="Search uploaded events..."
+                  className="pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
+                />
+                {eventSearch ? (
+                  <button
+                    type="button"
+                    onClick={() => setEventSearch("")}
+                    aria-label="Clear event search"
+                    className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                ) : null}
+              </div>
             </div>
-            <Select value={collegeFilter} onValueChange={setCollegeFilter}>
-              <SelectTrigger className="w-full sm:w-72">
-                <SelectValue placeholder="Filter by College" />
-              </SelectTrigger>
-              <SelectContent className="max-w-[calc(100vw-2rem)]">
-                <SelectItem value="all" className="whitespace-normal break-words [overflow-wrap:anywhere]">All colleges</SelectItem>
-                {colleges.map((college) => (
-                  <SelectItem key={college} value={college} className="whitespace-normal break-words [overflow-wrap:anywhere]">
-                    {college}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="college-filter">College</Label>
+              <Select value={collegeFilter} onValueChange={setCollegeFilter}>
+                <SelectTrigger id="college-filter" className="w-full">
+                  <SelectValue placeholder="Filter by College" />
+                </SelectTrigger>
+                <SelectContent className="max-w-[calc(100vw-2rem)]">
+                  <SelectItem value="all" className="whitespace-normal break-words [overflow-wrap:anywhere]">All colleges</SelectItem>
+                  {colleges.map((college) => (
+                    <SelectItem key={college} value={college} className="whitespace-normal break-words [overflow-wrap:anywhere]">
+                      {college}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="month-filter">Upload month</Label>
+              <Select value={monthFilter} onValueChange={setMonthFilter}>
+                <SelectTrigger id="month-filter" className="w-full">
+                  <SelectValue placeholder="All months" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All months</SelectItem>
+                  {months.map((month, index) => (
+                    <SelectItem key={month} value={String(index + 1)}>{month}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="year-filter">Upload year</Label>
+              <Select value={yearFilter} onValueChange={setYearFilter}>
+                <SelectTrigger id="year-filter" className="w-full">
+                  <SelectValue placeholder="All years" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All years</SelectItem>
+                  {years.map((year) => (
+                    <SelectItem key={year} value={year}>{year}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-          {hasActiveFilters && !loading ? (
-            <p className="text-sm text-muted-foreground" role="status">
-              Showing {filteredUploads.length} of {uploads.length} uploaded events
-            </p>
+          {hasActiveFilters ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted-foreground" role="status">
+                {loading ? "Refreshing uploaded events…" : `Showing ${filteredUploads.length} of ${uploads.length} uploaded events`}
+              </p>
+              <Button variant="outline" size="sm" onClick={clearFilters}>
+                <X className="h-4 w-4" />
+                Clear filters
+              </Button>
+            </div>
           ) : null}
           <RepositoryList
             uploads={filteredUploads}
