@@ -29,6 +29,9 @@ import (
 func main() {
 	_ = godotenv.Load()
 	cfg := config.Load()
+	if cfg.ScannerSyncKey == "" {
+		log.Print("SCANNER_SYNC_KEY is empty: scanner sync endpoints will return 503")
+	}
 
 	postgresStore := postgresstore.New(cfg.PostgresDatabaseURL)
 	defer func() { _ = postgresStore.Close() }()

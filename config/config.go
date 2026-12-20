@@ -36,7 +36,7 @@ func Load() Config {
 	}
 
 	return Config{
-		ScannerSyncKey:          env("SCANNER_SYNC_KEY", ""),
+		ScannerSyncKey:          normalizeScannerSyncKey(os.Getenv("SCANNER_SYNC_KEY")),
 		FirebaseProjectID:       env("FIREBASE_PROJECT_ID", ""),
 		FirebaseCredentialsFile: env("FIREBASE_CREDENTIALS_FILE", ""),
 		FirebaseCredentialsJSON: env("FIREBASE_CREDENTIALS_JSON", ""),
@@ -55,6 +55,14 @@ func Load() Config {
 		PreviewTTL:             envDuration("PREVIEW_TTL", 30*time.Minute),
 		Location:               location,
 	}
+}
+
+func normalizeScannerSyncKey(value string) string {
+	value = strings.TrimSpace(value)
+	if len(value) >= 2 && ((value[0] == '"' && value[len(value)-1] == '"') || (value[0] == '\'' && value[len(value)-1] == '\'')) {
+		value = strings.TrimSpace(value[1 : len(value)-1])
+	}
+	return value
 }
 
 func env(key, fallback string) string {
