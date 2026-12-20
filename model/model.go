@@ -35,6 +35,8 @@ type Upload struct {
 	UploadedAt              time.Time     `gorm:"index;not null" json:"uploadedAt"`
 	EventAt                 *time.Time    `gorm:"index" json:"eventAt"`
 	SchoolYear              string        `gorm:"size:9;index;not null;default:''" json:"schoolYear"`
+	SchoolYearID            string        `gorm:"size:36;index;not null;default:''" json:"schoolYearId"`
+	Semester                string        `gorm:"size:16;not null;default:''" json:"semester"`
 	UpdatedAt               time.Time     `json:"updatedAt"`
 	SizeBytes               int64         `gorm:"not null" json:"sizeBytes"`
 	SheetCount              int           `gorm:"not null" json:"sheetCount"`
@@ -133,6 +135,9 @@ type ScannerDevice struct {
 
 type ScannerSyncBatch struct {
 	UploadCollege         string     `gorm:"size:255;not null;default:''" json:"uploadCollege"`
+	SchoolYearID          string     `gorm:"size:36;not null;default:''" json:"schoolYearId"`
+	SchoolYearName        string     `gorm:"size:64;not null;default:''" json:"schoolYearName"`
+	Semester              string     `gorm:"size:16;not null;default:''" json:"semester"`
 	ID                    string     `gorm:"primaryKey;size:36" json:"id"` // client batchId (uuid)
 	DeviceID              string     `gorm:"size:64;index;not null" json:"deviceId"`
 	Status                string     `gorm:"size:16;index;not null" json:"status"` // in_progress|completed|partial|failed

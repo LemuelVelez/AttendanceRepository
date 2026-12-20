@@ -513,6 +513,8 @@ func (s *Store) SaveRepository(ctx context.Context, upload model.Upload, workboo
 				"uploaded_at",
 				"event_at",
 				"school_year",
+				"school_year_id",
+				"semester",
 				"updated_at",
 				"size_bytes",
 				"sheet_count",

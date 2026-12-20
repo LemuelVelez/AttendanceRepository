@@ -210,6 +210,7 @@ func buildRouter(cfg config.Config, postgresStore *postgresstore.Store, redisSto
 	api.OPTIONS("/scanner-sync/*path", scannerCors)
 	scannerSync := api.Group("/scanner-sync", scannerCors, authMiddleware.RequireScannerKey())
 	scannerSync.GET("/ping", scannerSyncController.Ping)
+	scannerSync.GET("/school-years", scannerSyncController.SchoolYears)
 	scannerSync.POST("/devices", scannerSyncController.RegisterDevice)
 	scannerSync.GET("/devices/:deviceId/status", scannerSyncController.DeviceStatus)
 	scannerSync.POST("/batches", scannerSyncController.StartBatch)

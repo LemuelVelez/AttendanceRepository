@@ -74,6 +74,9 @@ func (s *ScannerSyncController) StartBatch(c *gin.Context) {
 		DeviceID       string         `json:"deviceId"`
 		BatchID        string         `json:"batchId"`
 		UploadCollege  string         `json:"uploadCollege"`
+		SchoolYearID   string         `json:"schoolYearId"`
+		SchoolYearName string         `json:"schoolYearName"`
+		Semester       string         `json:"semester"`
 		TotalRecords   int            `json:"totalRecords"`
 		TotalDeletions int            `json:"totalDeletions"`
 		Operator       model.Operator `json:"operator"`
@@ -85,6 +88,12 @@ func (s *ScannerSyncController) StartBatch(c *gin.Context) {
 		scannerError(c, 400, "select a valid upload college")
 		return
 	}
+	schoolYearID, yearErr := uuid.Parse(v.SchoolYearID)
+	if yearErr != nil || len(v.SchoolYearID) != 36 || (v.Semester != "first_semester" && v.Semester != "second_semester") || !cleanScanner(&v.SchoolYearName, 64, true) {
+		scannerError(c, 400, "select a valid school year and semester")
+		return
+	}
+	v.SchoolYearID = schoolYearID.String()
 	_, e := uuid.Parse(v.BatchID)
 	if e != nil || !cleanScanner(&v.DeviceID, 64, true) || !cleanOperator(&v.Operator) || v.TotalRecords < 0 || v.TotalDeletions < 0 {
 		scannerError(c, 400, "invalid batch")
@@ -94,13 +103,33 @@ func (s *ScannerSyncController) StartBatch(c *gin.Context) {
 		scannerError(c, 404, "device not registered")
 		return
 	}
-	b, e := s.store.StartScannerBatch(c.Request.Context(), model.ScannerSyncBatch{ID: v.BatchID, DeviceID: v.DeviceID, UploadCollege: v.UploadCollege, Status: "in_progress", TotalRecords: v.TotalRecords, TotalDeletions: v.TotalDeletions, SyncedByLastName: v.Operator.LastName, SyncedByGivenName: v.Operator.GivenName, SyncedByMiddleInitial: v.Operator.MiddleInitial, SyncedByPosition: v.Operator.Position, StartedAt: time.Now()})
+	periods, status, err := fetchPenalyzeSchoolYears(c.Request.Context(), s.cfg)
+	if err != nil {
+		scannerError(c, status, err.Error())
+		return
+	}
+	matched := false
+	for _, period := range periods {
+		if period.ID == v.SchoolYearID && period.Semester == v.Semester {
+			matched = true
+			break
+		}
+	}
+	if !matched {
+		scannerError(c, 400, "select a valid school year and semester")
+		return
+	}
+	b, e := s.store.StartScannerBatch(c.Request.Context(), model.ScannerSyncBatch{ID: v.BatchID, DeviceID: v.DeviceID, UploadCollege: v.UploadCollege, SchoolYearID: v.SchoolYearID, SchoolYearName: v.SchoolYearName, Semester: v.Semester, Status: "in_progress", TotalRecords: v.TotalRecords, TotalDeletions: v.TotalDeletions, SyncedByLastName: v.Operator.LastName, SyncedByGivenName: v.Operator.GivenName, SyncedByMiddleInitial: v.Operator.MiddleInitial, SyncedByPosition: v.Operator.Position, StartedAt: time.Now()})
 	if e != nil {
 		scannerError(c, 409, "batch could not be started")
 		return
 	}
 	if b.UploadCollege != v.UploadCollege {
 		scannerError(c, 409, "batch already belongs to a different upload college")
+		return
+	}
+	if b.SchoolYearID != v.SchoolYearID || b.Semester != v.Semester {
+		scannerError(c, 409, "batch already belongs to a different school year or semester")
 		return
 	}
 	c.JSON(201, gin.H{"batch": b})
@@ -186,6 +215,7 @@ func (s *ScannerSyncController) UploadRecords(c *gin.Context) {
 		affected[postgres.ScannerUploadID(v.DeviceID, r.EventClientID)] = true
 	}
 	missingCollege := errors.New("batch has no upload college; start a new sync")
+	missingSchoolYear := errors.New("batch has no school year; start a new sync")
 	err := s.store.ScannerTransaction(ctx, v.DeviceID, func(tx *postgres.Store) error {
 		b, e := tx.GetScannerBatch(ctx, batchID, v.DeviceID)
 		if e != nil || b.Status != "in_progress" {
@@ -193,6 +223,9 @@ func (s *ScannerSyncController) UploadRecords(c *gin.Context) {
 		}
 		if b.UploadCollege == "" {
 			return missingCollege
+		}
+		if b.SchoolYearID == "" {
+			return missingSchoolYear
 		}
 		var a []string
 		deleted, a, e = tx.DeleteScannerRecords(ctx, v.DeviceID, v.Deletions)
@@ -210,7 +243,7 @@ func (s *ScannerSyncController) UploadRecords(c *gin.Context) {
 		}
 		results = append(results, up...)
 		for id, hasRecords := range affected {
-			if e = tx.RebuildScannerUpload(ctx, id, b.UploadCollege, !hasRecords, s.cfg.Location, v.Operator); e != nil {
+			if e = tx.RebuildScannerUpload(ctx, id, b.UploadCollege, b.SchoolYearID, b.Semester, !hasRecords, s.cfg.Location, v.Operator); e != nil {
 				return e
 			}
 			ids = append(ids, id)
@@ -219,6 +252,10 @@ func (s *ScannerSyncController) UploadRecords(c *gin.Context) {
 	})
 	if errors.Is(err, missingCollege) {
 		scannerError(c, 409, missingCollege.Error())
+		return
+	}
+	if errors.Is(err, missingSchoolYear) {
+		scannerError(c, 409, missingSchoolYear.Error())
 		return
 	}
 	if err != nil {

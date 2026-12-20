@@ -113,7 +113,7 @@ func (s *Store) ListScannerRecordsByUpload(ctx context.Context, id string) (rows
 	err = s.db.WithContext(ctx).Where("upload_id = ?", id).Order("scanned_at ASC, id ASC").Find(&rows).Error
 	return
 }
-func (s *Store) RebuildScannerUpload(ctx context.Context, id, college string, preserveCollege bool, loc *time.Location, operators ...model.Operator) error {
+func (s *Store) RebuildScannerUpload(ctx context.Context, id, college, schoolYearID, semester string, preserveCollege bool, loc *time.Location, operators ...model.Operator) error {
 	rows, err := s.ListScannerRecordsByUpload(ctx, id)
 	if err != nil {
 		return err
@@ -190,19 +190,21 @@ func (s *Store) RebuildScannerUpload(ctx context.Context, id, college string, pr
 		// Deletion-only rebuilds must not move a previously uploaded workbook.
 		if preserveCollege {
 			college = previous.College
+			schoolYearID = previous.SchoolYearID
+			semester = previous.Semester
 		}
 		_, stored, err := s.GetRepository(ctx, id)
 		if err != nil {
 			return err
 		}
-		if previous.College == college && previous.OriginalName == name && scannerWorkbookRowsEqual(stored, book) {
+		if previous.College == college && previous.SchoolYearID == schoolYearID && previous.Semester == semester && previous.OriginalName == name && scannerWorkbookRowsEqual(stored, book) {
 			// Retry-only sync metadata can change without changing attendance.
 			// Retain the acknowledged revision while saving the latest sync details.
 			now = previous.UpdatedAt
 			// A metadata-only correction must not replace workbook rows or advance its revision.
 			if reflect.DeepEqual(stored, book) && (previous.EventAt == nil || !previous.EventAt.Equal(eventAt) || previous.SchoolYear != schoolYear) {
 				return s.db.WithContext(ctx).Model(&model.Upload{}).Where("id = ?", id).
-					UpdateColumns(map[string]interface{}{"event_at": eventAt, "school_year": schoolYear}).Error
+					UpdateColumns(map[string]interface{}{"event_at": eventAt, "school_year": schoolYear, "school_year_id": schoolYearID, "semester": semester}).Error
 			}
 		} else {
 			// Set the revision after locking the upload, not before a concurrent acknowledgement.
@@ -211,7 +213,7 @@ func (s *Store) RebuildScannerUpload(ctx context.Context, id, college string, pr
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
-	return s.SaveRepository(ctx, model.Upload{ID: id, OriginalName: name, RepresentativeName: rep, College: college, Source: model.UploadSourceScanner, UploadedAt: uploaded, EventAt: &eventAt, SchoolYear: schoolYear, UpdatedAt: now, SizeBytes: int64(len(data)), SheetCount: len(book.Sheets), RowCount: book.RowCount}, book)
+	return s.SaveRepository(ctx, model.Upload{ID: id, OriginalName: name, RepresentativeName: rep, College: college, Source: model.UploadSourceScanner, UploadedAt: uploaded, EventAt: &eventAt, SchoolYear: schoolYear, SchoolYearID: schoolYearID, Semester: semester, UpdatedAt: now, SizeBytes: int64(len(data)), SheetCount: len(book.Sheets), RowCount: book.RowCount}, book)
 }
 // Compare the normalized workbook, excluding transport-only sync metadata.
 func scannerWorkbookRowsEqual(a, b model.ParsedWorkbook) bool {

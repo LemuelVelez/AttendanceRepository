@@ -26,6 +26,7 @@ export function matchesSchoolYear(date: string, period: SchoolYearRecord) {
 }
 
 export function getUploadSchoolYears(upload: UploadRecord, periods: SchoolYearRecord[]) {
+  if (upload.schoolYearId) return periods.filter((period) => period.id === upload.schoolYearId)
   const date = getManilaDate(upload.eventAt ?? upload.uploadedAt)
   return periods.filter((period) => matchesSchoolYear(date, period))
 }

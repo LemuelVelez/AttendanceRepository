@@ -30,6 +30,8 @@ export type UploadRecord = {
   uploadedAt: string
   eventAt: string | null
   schoolYear: string
+  schoolYearId: string
+  semester: string
   updatedAt: string
   sizeBytes: number
   sheetCount: number
