@@ -458,7 +458,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
             <FileSpreadsheet className="mx-auto h-12 w-12 text-muted-foreground" />
             <h3 className="mt-4 font-semibold">{hasActiveFilters ? "No matching events" : "No saved attendance data"}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              {hasActiveFilters ? "Try another event name or adjust the college filter." : "Sync attendance from the SSG QR Scanner app to see records here."}
+              {hasActiveFilters ? "Try another event name or adjust the school year or college filter." : "Sync attendance from the SSG QR Scanner app to see records here."}
             </p>
           </div>
         ) : (
@@ -492,7 +492,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
                               <Badge className="shrink-0" variant="outline" title="Workbook changed after it was marked uploaded">Penalyze upload outdated</Badge>
                             ) : null}
                           </div>
-                          <p className="mt-1 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">{upload.college}</p>
+                          <p className="mt-1 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">{upload.college}{upload.schoolYear ? ` · S.Y. ${upload.schoolYear}` : ""}</p>
                           <p className="mt-1 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
                             Representative: {upload.representativeName || "—"}
                           </p>

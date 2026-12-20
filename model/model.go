@@ -33,6 +33,8 @@ type Upload struct {
 	RepresentativeName      string        `gorm:"size:255;not null" json:"representativeName"`
 	College                 string        `gorm:"size:255;index;not null" json:"college"`
 	UploadedAt              time.Time     `gorm:"index;not null" json:"uploadedAt"`
+	EventAt                 *time.Time    `gorm:"index" json:"eventAt"`
+	SchoolYear              string        `gorm:"size:9;index;not null;default:''" json:"schoolYear"`
 	UpdatedAt               time.Time     `json:"updatedAt"`
 	SizeBytes               int64         `gorm:"not null" json:"sizeBytes"`
 	SheetCount              int           `gorm:"not null" json:"sheetCount"`

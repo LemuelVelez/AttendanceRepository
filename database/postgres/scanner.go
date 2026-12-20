@@ -136,11 +136,24 @@ func (s *Store) RebuildScannerUpload(ctx context.Context, id, college string, pr
 		})
 	}
 	latest := rows[0]
+	earliestScan := rows[0].ScannedAt
+	var earliestEvent *time.Time
 	for _, r := range rows {
 		if r.SyncedAt.After(latest.SyncedAt) {
 			latest = r
 		}
+		if r.ScannedAt.Before(earliestScan) {
+			earliestScan = r.ScannedAt
+		}
+		if r.EventStartAt != nil && (earliestEvent == nil || r.EventStartAt.Before(*earliestEvent)) {
+			earliestEvent = r.EventStartAt
+		}
 	}
+	eventAt := earliestScan
+	if earliestEvent != nil {
+		eventAt = *earliestEvent
+	}
+	schoolYear := service.SchoolYearForTime(eventAt, loc)
 	op := service.SyncedOperator(latest)
 	if len(operators) > 0 {
 		op = operators[0]
@@ -186,6 +199,11 @@ func (s *Store) RebuildScannerUpload(ctx context.Context, id, college string, pr
 			// Retry-only sync metadata can change without changing attendance.
 			// Retain the acknowledged revision while saving the latest sync details.
 			now = previous.UpdatedAt
+			// A metadata-only correction must not replace workbook rows or advance its revision.
+			if reflect.DeepEqual(stored, book) && (previous.EventAt == nil || !previous.EventAt.Equal(eventAt) || previous.SchoolYear != schoolYear) {
+				return s.db.WithContext(ctx).Model(&model.Upload{}).Where("id = ?", id).
+					UpdateColumns(map[string]interface{}{"event_at": eventAt, "school_year": schoolYear}).Error
+			}
 		} else {
 			// Set the revision after locking the upload, not before a concurrent acknowledgement.
 			now = time.Now()
@@ -193,7 +211,7 @@ func (s *Store) RebuildScannerUpload(ctx context.Context, id, college string, pr
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
-	return s.SaveRepository(ctx, model.Upload{ID: id, OriginalName: name, RepresentativeName: rep, College: college, Source: model.UploadSourceScanner, UploadedAt: uploaded, UpdatedAt: now, SizeBytes: int64(len(data)), SheetCount: len(book.Sheets), RowCount: book.RowCount}, book)
+	return s.SaveRepository(ctx, model.Upload{ID: id, OriginalName: name, RepresentativeName: rep, College: college, Source: model.UploadSourceScanner, UploadedAt: uploaded, EventAt: &eventAt, SchoolYear: schoolYear, UpdatedAt: now, SizeBytes: int64(len(data)), SheetCount: len(book.Sheets), RowCount: book.RowCount}, book)
 }
 // Compare the normalized workbook, excluding transport-only sync metadata.
 func scannerWorkbookRowsEqual(a, b model.ParsedWorkbook) bool {

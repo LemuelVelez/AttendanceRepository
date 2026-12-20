@@ -242,6 +242,41 @@ func (s *Store) MigrateWithProgress(ctx context.Context, progress func(Migration
 			},
 		},
 		{
+			message: "Backfill uploads.event_at and uploads.school_year",
+			run: func() (string, error) {
+				result := db.Exec(`
+					WITH scanner_dates AS (
+					    SELECT upload_id, MIN(COALESCE(event_start_at, scanned_at)) AS event_at
+					    FROM scanner_attendance_records
+					    GROUP BY upload_id
+					), upload_dates AS (
+					    SELECT u.id, COALESCE(u.event_at, sd.event_at, u.uploaded_at) AS event_at
+					    FROM uploads u
+					    LEFT JOIN scanner_dates sd ON sd.upload_id = u.id
+					    WHERE u.school_year = '' OR u.event_at IS NULL
+					), school_year_dates AS (
+					    SELECT id, event_at,
+					        EXTRACT(YEAR FROM (event_at AT TIME ZONE 'Asia/Manila'))::int AS y,
+					        EXTRACT(MONTH FROM (event_at AT TIME ZONE 'Asia/Manila')) AS m
+					    FROM upload_dates
+					)
+					UPDATE uploads u
+					SET event_at = d.event_at,
+					    school_year = CASE
+					        WHEN u.school_year <> '' THEN u.school_year
+					        WHEN d.m >= 6 THEN d.y || '-' || (d.y + 1)
+					        ELSE (d.y - 1) || '-' || d.y
+					    END
+					FROM school_year_dates d
+					WHERE u.id = d.id AND (u.school_year = '' OR u.event_at IS NULL)
+				`)
+				if result.Error != nil {
+					return "", fmt.Errorf("backfill uploads school year: %w", result.Error)
+				}
+				return fmt.Sprintf("%d row(s) backfilled", result.RowsAffected), nil
+			},
+		},
+		{
 			message: "Ensure one pending delete request per upload index",
 			run: func() (string, error) {
 				if err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_repository_delete_requests_one_pending
@@ -476,6 +511,8 @@ func (s *Store) SaveRepository(ctx context.Context, upload model.Upload, workboo
 				"representative_name",
 				"college",
 				"uploaded_at",
+				"event_at",
+				"school_year",
 				"updated_at",
 				"size_bytes",
 				"sheet_count",
