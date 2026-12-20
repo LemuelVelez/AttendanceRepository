@@ -433,7 +433,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
                             <Badge className="shrink-0" variant="outline">Pending review</Badge>
                           </div>
                           <p className="mt-1 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                            {request.college} · Uploaded {formatDateTime(request.uploadedAt)} · Requested {formatDateTime(request.requestedAt)}
+                            {request.college} · Received {formatDateTime(request.uploadedAt)} · Requested {formatDateTime(request.requestedAt)}
                           </p>
                           <p className="mt-3 break-words text-sm [overflow-wrap:anywhere]"><span className="font-medium">Requester:</span> {request.requesterName}</p>
                           <p className="break-words text-sm [overflow-wrap:anywhere]"><span className="font-medium">SSG Office:</span> {request.requesterOffice}</p>
@@ -458,7 +458,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
             <FileSpreadsheet className="mx-auto h-12 w-12 text-muted-foreground" />
             <h3 className="mt-4 font-semibold">{hasActiveFilters ? "No matching events" : "No saved attendance data"}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              {hasActiveFilters ? "Try another event name or adjust the college filter." : "Imported workbook rows will appear here."}
+              {hasActiveFilters ? "Try another event name or adjust the college filter." : "Sync attendance from the SSG QR Scanner app to see records here."}
             </p>
           </div>
         ) : (
@@ -484,7 +484,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
                             <p className="min-w-0 flex-1 line-clamp-2 break-words font-semibold [overflow-wrap:anywhere] sm:line-clamp-none" title={upload.originalName}>
                               {upload.originalName}
                             </p>
-                            {upload.source === "scanner" && <Badge variant="outline">Scanner Sync</Badge>}
+                            {upload.source === "scanner" ? <Badge variant="outline">Scanner Sync</Badge> : <Badge variant="secondary">Archived import</Badge>}
                             {upload.deletionRequested ? <Badge className="shrink-0" variant="secondary">Deletion requested</Badge> : null}
                             {upload.penalyzeStatus === "uploaded" ? (
                               <Badge className="shrink-0 border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-700 dark:text-white" title={upload.penalyzeUploadedBy ? `Marked by ${upload.penalyzeUploadedBy}` : undefined}>Uploaded to Penalyze ✓</Badge>
@@ -497,7 +497,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
                             Representative: {upload.representativeName || "—"}
                           </p>
                           <div className="mt-3 flex flex-wrap gap-2">
-                            <Badge variant="outline">Uploaded: {formatDateTime(upload.uploadedAt)}</Badge>
+                            <Badge variant="outline">{upload.source === "scanner" ? "First synced" : "Imported"}: {formatDateTime(upload.uploadedAt)}</Badge>
                           </div>
                           <p className="mt-3 text-xs text-muted-foreground">
                             {upload.rowCount} rows · {upload.sheetCount} sheets · generated file {formatBytes(upload.sizeBytes)}
@@ -572,7 +572,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
               ? `Download preview: ${detail.upload.originalName}`
               : detail.upload.originalName
           }
-          description={`${detail.upload.college} · Uploaded ${formatDateTime(detail.upload.uploadedAt)}`}
+          description={`${detail.upload.college} · ${detail.upload.source === "scanner" ? "First synced" : "Imported"} ${formatDateTime(detail.upload.uploadedAt)}`}
           sheets={detail.sheets}
           editable={admin && detailMode === "read"}
           saving={savingWorkbook}
@@ -601,7 +601,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
       >
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Edit upload details</DialogTitle>
+            <DialogTitle>Edit workbook details</DialogTitle>
             <DialogDescription>{admin ? "Change repository metadata. Use Read → Edit cells to modify saved workbook data." : "Change the repository filename and college metadata."}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -725,7 +725,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
           <AlertDialogHeader>
             <AlertDialogTitle>Permanently delete attendance data?</AlertDialogTitle>
             <AlertDialogDescription className="break-words [overflow-wrap:anywhere]">
-              This will permanently delete {adminDeleteTarget ? adminDeleteTarget.originalName : "this attendance file"}, including its workbook sheets and imported attendance rows. This action cannot be undone.
+              This will permanently delete {adminDeleteTarget ? adminDeleteTarget.originalName : "this attendance file"}, including its workbook sheets and attendance rows. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {adminDeleteTarget?.deletionRequested ? (
@@ -884,7 +884,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
           <AlertDialogHeader>
             <AlertDialogTitle>Permanently delete attendance data?</AlertDialogTitle>
             <AlertDialogDescription className="break-words [overflow-wrap:anywhere]">
-              You reviewed the deletion request for {deleteApprovalTarget?.originalName ?? "this file"}. This permanently removes the workbook, sheets, and imported attendance rows. This action cannot be undone.
+              You reviewed the deletion request for {deleteApprovalTarget?.originalName ?? "this file"}. This permanently removes the workbook, sheets, and attendance rows. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteApprovalTarget ? (

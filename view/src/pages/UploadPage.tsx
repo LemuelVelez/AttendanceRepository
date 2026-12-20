@@ -4,7 +4,6 @@ import { toast } from "sonner"
 
 import { AppHeader } from "@/components/AppHeader"
 import { RepositoryList } from "@/components/RepositoryList"
-import { UploadWizard } from "@/components/UploadWizard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -59,6 +58,8 @@ export function UploadPage() {
     void refresh()
   }, [refresh])
 
+  const hasArchivedWorkbooks = uploads.some((upload) => upload.source !== "scanner")
+
   const colleges = React.useMemo(
     () => Array.from(new Set(uploads.map((upload) => upload.college).filter(Boolean))).sort(),
     [uploads],
@@ -111,20 +112,24 @@ export function UploadPage() {
       <main className="container min-w-0 space-y-10 py-8 lg:py-12">
         <section>
           <h1 className="max-w-3xl break-words text-3xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-4xl">
-            Attendance workbooks, readable in one place.
+            Synced attendance, readable in one place.
           </h1>
+          <p className="mt-3 max-w-3xl text-sm text-muted-foreground sm:text-base">
+            Attendance records appear here after synchronization from the SSG QR Scanner app.
+          </p>
         </section>
-
-        <UploadWizard onSaved={refresh} />
 
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-2xl font-bold tracking-tight">Uploaded workbooks</h2>
+            <h2 className="text-2xl font-bold tracking-tight">{hasArchivedWorkbooks ? "Synced and archived workbooks" : "Synced workbooks"}</h2>
             <Button variant="outline" onClick={() => void refresh()} disabled={loading}>
               <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
               Refresh
             </Button>
           </div>
+          {hasArchivedWorkbooks ? (
+            <p className="text-sm text-muted-foreground">Previously imported workbooks remain available as archived records. New records come from scanner synchronization only.</p>
+          ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
             <div className="min-w-0 space-y-2">
               <Label htmlFor="event-search">Search events</Label>
@@ -135,7 +140,7 @@ export function UploadPage() {
                   type="search"
                   value={eventSearch}
                   onChange={(event) => setEventSearch(event.target.value)}
-                  placeholder="Search uploaded events..."
+                  placeholder="Search attendance events..."
                   className="pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
                 />
                 {eventSearch ? (
@@ -167,7 +172,7 @@ export function UploadPage() {
               </Select>
             </div>
             <div className="min-w-0 space-y-2">
-              <Label htmlFor="month-filter">Upload month</Label>
+              <Label htmlFor="month-filter">{hasArchivedWorkbooks ? "Received month" : "Sync month"}</Label>
               <Select value={monthFilter} onValueChange={setMonthFilter}>
                 <SelectTrigger id="month-filter" className="w-full">
                   <SelectValue placeholder="All months" />
@@ -181,7 +186,7 @@ export function UploadPage() {
               </Select>
             </div>
             <div className="min-w-0 space-y-2">
-              <Label htmlFor="year-filter">Upload year</Label>
+              <Label htmlFor="year-filter">{hasArchivedWorkbooks ? "Received year" : "Sync year"}</Label>
               <Select value={yearFilter} onValueChange={setYearFilter}>
                 <SelectTrigger id="year-filter" className="w-full">
                   <SelectValue placeholder="All years" />
@@ -198,7 +203,7 @@ export function UploadPage() {
           {hasActiveFilters ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-muted-foreground" role="status">
-                {loading ? "Refreshing uploaded events…" : `Showing ${filteredUploads.length} of ${uploads.length} uploaded events`}
+                {loading ? "Refreshing attendance events…" : `Showing ${filteredUploads.length} of ${uploads.length} attendance events`}
               </p>
               <Button variant="outline" size="sm" onClick={clearFilters}>
                 <X className="h-4 w-4" />

@@ -245,8 +245,7 @@ func buildRouter(cfg config.Config, postgresStore *postgresstore.Store, redisSto
 	repositories.GET("", repositoryController.List)
 	repositories.GET("/:id", repositoryController.Get)
 	repositories.GET("/:id/download", authMiddleware.RequireAdmin(), repositoryController.Download)
-	repositories.POST("/preview", repositoryController.Preview)
-	repositories.POST("", repositoryController.Create)
+	// New attendance workbooks are created through authenticated scanner synchronization only.
 	repositories.POST("/:id/delete-requests", authMiddleware.Optional(), repositoryController.RequestDelete)
 	repositories.PATCH("/:id", authMiddleware.Optional(), repositoryController.Update)
 	repositories.POST("/:id/penalyze-reconfirm", authMiddleware.RequireAdmin(), repositoryController.ReconfirmPenalyzeUploaded)
