@@ -41,6 +41,7 @@ type Upload struct {
 	PenalyzeStatus          string        `gorm:"-" json:"penalyzeStatus"`
 	PenalyzeMarkedPendingAt *time.Time    `gorm:"-" json:"penalyzeMarkedPendingAt"`
 	PenalyzeUploadedAt      *time.Time    `gorm:"-" json:"penalyzeUploadedAt"`
+	PenalyzeImportID        *string       `gorm:"-" json:"penalyzeImportId"`
 	PenalyzeUploadedBy      string        `gorm:"-" json:"penalyzeUploadedBy"`
 	Sheets                  []UploadSheet `gorm:"constraint:OnDelete:CASCADE" json:"-"`
 	Rows                    []UploadRow   `gorm:"constraint:OnDelete:CASCADE" json:"-"`

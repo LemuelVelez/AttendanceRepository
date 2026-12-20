@@ -23,10 +23,11 @@ func NewPenalyzeSyncController(cfg config.Config, store *postgresstore.Store) *P
 }
 
 type penalyzeSyncRequest struct {
-	UploadIDs        []string `json:"uploadIds" binding:"required"`
-	MarkedBy         string   `json:"markedBy"`
-	PenalyzeImportID *string  `json:"penalyzeImportId"`
-	Note             string   `json:"note"`
+	UploadIDs         []string   `json:"uploadIds" binding:"required"`
+	MarkedBy          string     `json:"markedBy"`
+	PenalyzeImportID  *string    `json:"penalyzeImportId"`
+	Note              string     `json:"note"`
+	ExpectedUpdatedAt *time.Time `json:"expectedUpdatedAt"`
 }
 
 func (r *PenalyzeSyncController) readRequest(c *gin.Context) (penalyzeSyncRequest, bool) {
@@ -113,7 +114,7 @@ func (r *PenalyzeSyncController) MarkUploaded(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "markedBy is required"})
 		return
 	}
-	err := r.store.MarkPenalyzeUploaded(c.Request.Context(), req.UploadIDs, req.MarkedBy, req.PenalyzeImportID, req.Note, time.Now().In(r.cfg.Location))
+	err := r.store.MarkPenalyzeUploaded(c.Request.Context(), req.UploadIDs, req.MarkedBy, req.PenalyzeImportID, req.Note, time.Now().In(r.cfg.Location), req.ExpectedUpdatedAt)
 	if err != nil {
 		r.respondError(c, err)
 		return
@@ -136,6 +137,10 @@ func (r *PenalyzeSyncController) Reset(c *gin.Context) {
 func (r *PenalyzeSyncController) respondError(c *gin.Context, err error) {
 	if errors.Is(err, database.ErrNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
+	if errors.Is(err, database.ErrConflict) {
+		c.JSON(http.StatusConflict, gin.H{"error": "repository workbook or linked import changed"})
 		return
 	}
 	c.JSON(http.StatusInternalServerError, gin.H{"error": "penalyze sync operation failed"})

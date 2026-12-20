@@ -1004,6 +1004,7 @@ func markPenalyzeSyncState(db *gorm.DB, uploads []model.Upload) error {
 			upload.PenalyzeMarkedPendingAt = state.MarkedPendingAt
 			upload.PenalyzeUploadedAt = state.UploadedAt
 			upload.PenalyzeUploadedBy = state.UploadedBy
+			upload.PenalyzeImportID = state.PenalyzeImportID
 			switch state.Status {
 			case model.PenalyzeStatusPending:
 				upload.PenalyzeStatus = model.PenalyzeStatusPending
@@ -1112,7 +1113,7 @@ func (s *Store) MarkPenalyzePending(ctx context.Context, ids []string, by string
 	})
 }
 
-func (s *Store) MarkPenalyzeUploaded(ctx context.Context, ids []string, by string, importID *string, note string, at time.Time) error {
+func (s *Store) MarkPenalyzeUploaded(ctx context.Context, ids []string, by string, importID *string, note string, at time.Time, expectedRevision ...*time.Time) error {
 	if err := s.readyError(); err != nil {
 		return err
 	}
@@ -1138,6 +1139,30 @@ func (s *Store) MarkPenalyzeUploaded(ctx context.Context, ids []string, by strin
 			return err
 		}
 		for _, id := range valid {
+			if len(expectedRevision) > 0 && expectedRevision[0] != nil {
+				// The upload row is already locked by validatePenalyzeIDs. Never
+				// acknowledge a newer scanner revision or overwrite another link.
+				var upload model.Upload
+				if err := tx.First(&upload, "id = ?", id).Error; err != nil {
+					return err
+				}
+				var linked model.PenalyzeSyncState
+				if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&linked, "upload_id = ?", id).Error; err != nil {
+					if errors.Is(err, gorm.ErrRecordNotFound) {
+						return ErrConflict
+					}
+					return err
+				}
+				if !upload.UpdatedAt.Equal(*expectedRevision[0]) || linked.Status != model.PenalyzeStatusUploaded ||
+					importID == nil || linked.PenalyzeImportID == nil || *linked.PenalyzeImportID != *importID {
+					return ErrConflict
+				}
+				// Acknowledge only after acquiring the upload lock.
+				at = time.Now()
+				if upload.UpdatedAt.After(at) {
+					at = upload.UpdatedAt
+				}
+			}
 			state := model.PenalyzeSyncState{UploadID: id, Status: model.PenalyzeStatusUploaded, UploadedAt: &at, UploadedBy: by, PenalyzeImportID: importID, Note: note, UpdatedAt: at}
 			if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "upload_id"}}, DoUpdates: clause.Assignments(map[string]any{
 				"status": model.PenalyzeStatusUploaded, "uploaded_at": at, "uploaded_by": by,

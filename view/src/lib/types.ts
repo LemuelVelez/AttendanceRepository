@@ -27,6 +27,7 @@ export type UploadRecord = {
   penalyzeStatus: "untracked" | "pending" | "uploaded" | "outdated"
   penalyzeMarkedPendingAt: string | null
   penalyzeUploadedAt: string | null
+  penalyzeImportId: string | null
   penalyzeUploadedBy: string
 }
 

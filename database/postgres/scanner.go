@@ -5,6 +5,7 @@ import (
 	"attendance-repository/service"
 	"context"
 	"errors"
+	"reflect"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -170,18 +171,55 @@ func (s *Store) RebuildScannerUpload(ctx context.Context, id, college string, pr
 	}
 	uploaded := now
 	var previous model.Upload
-	err = s.db.WithContext(ctx).First(&previous, "id = ?", id).Error
+	err = s.db.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&previous, "id = ?", id).Error
 	if err == nil {
 		uploaded = previous.UploadedAt
 		// Deletion-only rebuilds must not move a previously uploaded workbook.
 		if preserveCollege {
 			college = previous.College
 		}
+		_, stored, err := s.GetRepository(ctx, id)
+		if err != nil {
+			return err
+		}
+		if previous.College == college && previous.OriginalName == name && scannerWorkbookRowsEqual(stored, book) {
+			// Retry-only sync metadata can change without changing attendance.
+			// Retain the acknowledged revision while saving the latest sync details.
+			now = previous.UpdatedAt
+		} else {
+			// Set the revision after locking the upload, not before a concurrent acknowledgement.
+			now = time.Now()
+		}
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 	return s.SaveRepository(ctx, model.Upload{ID: id, OriginalName: name, RepresentativeName: rep, College: college, Source: model.UploadSourceScanner, UploadedAt: uploaded, UpdatedAt: now, SizeBytes: int64(len(data)), SheetCount: len(book.Sheets), RowCount: book.RowCount}, book)
 }
+// Compare the normalized workbook, excluding transport-only sync metadata.
+func scannerWorkbookRowsEqual(a, b model.ParsedWorkbook) bool {
+	if a.RowCount != b.RowCount || len(a.Sheets) != len(b.Sheets) {
+		return false
+	}
+	for i, sheet := range a.Sheets {
+		other := b.Sheets[i]
+		if sheet.Name != other.Name || !reflect.DeepEqual(sheet.Headers, other.Headers) || len(sheet.Rows) != len(other.Rows) {
+			return false
+		}
+		for j, row := range sheet.Rows {
+			for _, header := range sheet.Headers {
+				if (sheet.Name == "Summary" && (header == "Last Synced At" || header == "Synced By" || header == "SSG Position")) ||
+					(sheet.Name == "RawScans" && (header == "Synced At" || header == "Synced By" || header == "Synced By Position")) {
+					continue
+				}
+				if row[header] != other.Rows[j][header] {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
 func (s *Store) ScannerDeviceStatus(ctx context.Context, id string) (*model.ScannerSyncBatch, int64, error) {
 	var b model.ScannerSyncBatch
 	var count int64
