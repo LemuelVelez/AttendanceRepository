@@ -12,6 +12,15 @@ export type WorkbookSheet = {
   rows: Record<string, string>[]
 }
 
+export type SchoolYearRecord = {
+  id: string
+  name: string
+  semester: "first_semester" | "second_semester"
+  starts_at: string
+  ends_at: string
+  is_active: boolean
+}
+
 export type UploadRecord = {
   source: "upload" | "scanner"
   id: string

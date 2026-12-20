@@ -38,11 +38,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { api } from "@/lib/api"
-import type { RepositoryDeleteRequest, UploadDetail, UploadRecord, WorkbookSheet } from "@/lib/types"
+import { getSchoolYearLabel } from "@/lib/school-years"
+import type { RepositoryDeleteRequest, SchoolYearRecord, UploadDetail, UploadRecord, WorkbookSheet } from "@/lib/types"
 import { formatBytes, formatDateTime, formatUploadGroup, parseRepositoryFilename, repositoryFilenamePreview } from "@/lib/utils"
 
 type RepositoryListProps = {
   uploads: UploadRecord[]
+  uploadSchoolYears: Map<string, SchoolYearRecord[]>
   admin: boolean
   loading: boolean
   hasActiveFilters: boolean
@@ -52,7 +54,7 @@ type RepositoryListProps = {
 type DetailMode = "read" | "download"
 type MetadataConfirmation = "save" | "discard" | null
 
-export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onChanged }: RepositoryListProps) {
+export function RepositoryList({ uploads, uploadSchoolYears, admin, loading, hasActiveFilters, onChanged }: RepositoryListProps) {
   const [detail, setDetail] = React.useState<UploadDetail | null>(null)
   const [detailMode, setDetailMode] = React.useState<DetailMode>("read")
   const [detailOpen, setDetailOpen] = React.useState(false)
@@ -458,7 +460,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
             <FileSpreadsheet className="mx-auto h-12 w-12 text-muted-foreground" />
             <h3 className="mt-4 font-semibold">{hasActiveFilters ? "No matching events" : "No saved attendance data"}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              {hasActiveFilters ? "Try another event name or adjust the school year or college filter." : "Sync attendance from the SSG QR Scanner app to see records here."}
+              {hasActiveFilters ? "Try another event name or adjust the school year / semester or college filter." : "Sync attendance from the SSG QR Scanner app to see records here."}
             </p>
           </div>
         ) : (
@@ -492,7 +494,7 @@ export function RepositoryList({ uploads, admin, loading, hasActiveFilters, onCh
                               <Badge className="shrink-0" variant="outline" title="Workbook changed after it was marked uploaded">Penalyze upload outdated</Badge>
                             ) : null}
                           </div>
-                          <p className="mt-1 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">{upload.college}{upload.schoolYear ? ` · S.Y. ${upload.schoolYear}` : ""}</p>
+                          <p className="mt-1 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">{upload.college}{uploadSchoolYears.get(upload.id)?.length ? ` · ${uploadSchoolYears.get(upload.id)!.map(getSchoolYearLabel).join(" · ")}` : upload.schoolYear ? ` · S.Y. ${upload.schoolYear}` : ""}</p>
                           <p className="mt-1 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
                             Representative: {upload.representativeName || "—"}
                           </p>

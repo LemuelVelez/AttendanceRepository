@@ -22,6 +22,7 @@ type Config struct {
 	RedisDatabaseURL       string
 	FrontendOrigin         string
 	PenalyzeIntegrationKey string
+	PenalyzeBackendURL     string
 	MaxUploadBytes         int64
 	SessionDuration        time.Duration
 	PreviewTTL             time.Duration
@@ -50,6 +51,7 @@ func Load() Config {
 		RedisDatabaseURL:       strings.TrimSpace(os.Getenv("REDIS_DATABASE_URL")),
 		FrontendOrigin:         env("FRONTEND_ORIGIN", "http://localhost:5173"),
 		PenalyzeIntegrationKey: strings.TrimSpace(os.Getenv("PENALYZE_INTEGRATION_KEY")),
+		PenalyzeBackendURL:     env("PENALYZE_BACKEND_URL", "https://penalyze-api.jrmsu-tc.online"),
 		MaxUploadBytes:         envInt64("MAX_UPLOAD_BYTES", 15*1024*1024),
 		SessionDuration:        envDuration("SESSION_DURATION", 12*time.Hour),
 		PreviewTTL:             envDuration("PREVIEW_TTL", 30*time.Minute),

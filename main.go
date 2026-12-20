@@ -196,6 +196,7 @@ func buildRouter(cfg config.Config, postgresStore *postgresstore.Store, redisSto
 
 	scannerSyncController := controller.NewScannerSyncController(cfg, postgresStore, service.NewNotifier(cfg))
 	api := router.Group("/api")
+	api.GET("/school-years", repositoryController.SchoolYears)
 	scannerCors := func(c *gin.Context) {
 		c.Header("Access-Control-Allow-Origin", "*")
 		c.Header("Access-Control-Allow-Headers", "Content-Type, X-Scanner-Key")

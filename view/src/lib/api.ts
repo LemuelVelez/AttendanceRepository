@@ -1,6 +1,7 @@
 import type {
   PreviewRecord,
   RepositoryDeleteRequest,
+  SchoolYearRecord,
   UploadDetail,
   UploadRecord,
   User,
@@ -83,6 +84,7 @@ export const api = {
   deleteAdmin: (id: number) => request<void>(`/api/users/${id}`, { method: "DELETE" }),
 
   listUploads: () => request<{ uploads: UploadRecord[] }>("/api/repositories"),
+  listSchoolYears: () => request<{ schoolYears: SchoolYearRecord[] }>("/api/school-years"),
   getUpload: (id: string) => request<UploadDetail>(`/api/repositories/${id}`),
   previewUpload: (form: FormData, details: { title: string; representativeName: string }) => {
     form.set("title", details.title)

@@ -10,7 +10,8 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useAuth } from "@/contexts/AuthContext"
 import { api } from "@/lib/api"
-import type { UploadRecord } from "@/lib/types"
+import { getManilaDate, getSchoolYearLabel, getUploadSchoolYears, matchesSchoolYear } from "@/lib/school-years"
+import type { SchoolYearRecord, UploadRecord } from "@/lib/types"
 
 const months = [
   "January", "February", "March", "April", "May", "June",
@@ -33,18 +34,12 @@ function getUploadMonthYear(value: string) {
   return month && year ? { month, year } : null
 }
 
-function getCurrentSchoolYear() {
-  const date = getUploadMonthYear(new Date().toISOString())
-  if (!date) return ""
-  const year = Number(date.year)
-  const startYear = Number(date.month) >= 6 ? year : year - 1
-  return `${startYear}-${startYear + 1}`
-}
-
 export function UploadPage() {
   const { user } = useAuth()
   const [uploads, setUploads] = React.useState<UploadRecord[]>([])
   const [loading, setLoading] = React.useState(true)
+  const [schoolYears, setSchoolYears] = React.useState<SchoolYearRecord[]>([])
+  const [schoolYearsError, setSchoolYearsError] = React.useState("")
   const [schoolYearFilter, setSchoolYearFilter] = React.useState("all")
   const schoolYearFilterInitialized = React.useRef(false)
   const [collegeFilter, setCollegeFilter] = React.useState("all")
@@ -55,13 +50,26 @@ export function UploadPage() {
   const refresh = React.useCallback(async () => {
     setLoading(true)
     try {
-      const response = await api.listUploads()
-      setUploads(response.uploads)
-      if (!schoolYearFilterInitialized.current) {
-        schoolYearFilterInitialized.current = true
-        const currentSchoolYear = getCurrentSchoolYear()
-        setSchoolYearFilter(response.uploads.some((upload) => upload.schoolYear === currentSchoolYear) ? currentSchoolYear : "all")
+      const [uploadsResult, schoolYearsResult] = await Promise.allSettled([
+        api.listUploads(),
+        api.listSchoolYears(),
+      ])
+      if (schoolYearsResult.status === "fulfilled") {
+        const periods = schoolYearsResult.value.schoolYears
+        setSchoolYears(periods)
+        setSchoolYearsError("")
+        if (!schoolYearFilterInitialized.current) {
+          schoolYearFilterInitialized.current = true
+          const today = getManilaDate(new Date().toISOString())
+          const defaultPeriod = periods.find((period) => period.is_active)
+            ?? periods.find((period) => matchesSchoolYear(today, period))
+          setSchoolYearFilter(defaultPeriod?.id ?? "all")
+        }
+      } else {
+        setSchoolYearsError("Unable to refresh Penalyze school years / semesters. Use Refresh to try again.")
       }
+      if (uploadsResult.status === "rejected") throw uploadsResult.reason
+      setUploads(uploadsResult.value.uploads)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to load repository")
     } finally {
@@ -75,11 +83,25 @@ export function UploadPage() {
 
   const hasArchivedWorkbooks = uploads.some((upload) => upload.source !== "scanner")
 
-  const schoolYears = React.useMemo(
-    () => Array.from(new Set(uploads.map((upload) => upload.schoolYear).filter(Boolean)))
-      .sort((a, b) => Number(b.slice(0, 4)) - Number(a.slice(0, 4))),
-    [uploads],
+  const uploadSchoolYears = React.useMemo(
+    () => new Map(uploads.map((upload) => [upload.id, getUploadSchoolYears(upload, schoolYears)])),
+    [uploads, schoolYears],
   )
+
+  // Retain year-only access to historical records that have no configured semester.
+  const unconfiguredSchoolYears = React.useMemo(() => {
+    const configuredNames = new Set(schoolYears.map((period) => period.name))
+    return Array.from(new Set(uploads.map((upload) => upload.schoolYear).filter(Boolean)))
+      .filter((name) => !configuredNames.has(name))
+      .sort((a, b) => Number(b.slice(0, 4)) - Number(a.slice(0, 4)))
+  }, [uploads, schoolYears])
+
+  React.useEffect(() => {
+    if (schoolYearFilter === "all") return
+    if (schoolYears.some((period) => period.id === schoolYearFilter)) return
+    if (unconfiguredSchoolYears.some((year) => `year:${year}` === schoolYearFilter)) return
+    setSchoolYearFilter("all")
+  }, [schoolYearFilter, schoolYears, unconfiguredSchoolYears])
 
   const colleges = React.useMemo(
     () => Array.from(new Set(uploads.map((upload) => upload.college).filter(Boolean))).sort(),
@@ -117,7 +139,11 @@ export function UploadPage() {
 
   const filteredUploads = React.useMemo(
     () => uploads.filter((upload) => {
-      if (schoolYearFilter !== "all" && upload.schoolYear !== schoolYearFilter) return false
+      if (schoolYearFilter.startsWith("year:")) {
+        if (upload.schoolYear !== schoolYearFilter.slice(5)) return false
+      } else if (schoolYearFilter !== "all" && !uploadSchoolYears.get(upload.id)?.some((period) => period.id === schoolYearFilter)) {
+        return false
+      }
       if (collegeFilter !== "all" && upload.college !== collegeFilter) return false
       const date = uploadDates.get(upload.id)
       if (monthFilter !== "all" && date?.month !== monthFilter) return false
@@ -127,7 +153,7 @@ export function UploadPage() {
         .toLocaleLowerCase()
       return searchTerms.every((term) => searchableText.includes(term))
     }),
-    [schoolYearFilter, collegeFilter, monthFilter, yearFilter, uploads, uploadDates, searchTerms],
+    [schoolYearFilter, collegeFilter, monthFilter, yearFilter, uploads, uploadDates, uploadSchoolYears, searchTerms],
   )
 
   return (
@@ -154,20 +180,23 @@ export function UploadPage() {
           {hasArchivedWorkbooks ? (
             <p className="text-sm text-muted-foreground">Previously imported workbooks remain available as archived records. New records come from scanner synchronization only.</p>
           ) : null}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1.35fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,0.75fr)]">
             <div className="min-w-0 space-y-2">
-              <Label htmlFor="school-year-filter">School year</Label>
+              <Label htmlFor="school-year-filter">School year / semester</Label>
               <Select value={schoolYearFilter} onValueChange={(value) => {
                 schoolYearFilterInitialized.current = true
                 setSchoolYearFilter(value)
               }}>
                 <SelectTrigger id="school-year-filter" className="w-full">
-                  <SelectValue placeholder="All school years" />
+                  <SelectValue placeholder="All school years / semesters" />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All school years</SelectItem>
-                  {schoolYears.map((schoolYear) => (
-                    <SelectItem key={schoolYear} value={schoolYear}>{schoolYear}</SelectItem>
+                <SelectContent className="max-w-[calc(100vw-2rem)]">
+                  <SelectItem value="all">All school years / semesters</SelectItem>
+                  {schoolYears.map((period) => (
+                    <SelectItem key={period.id} value={period.id}>{getSchoolYearLabel(period)}</SelectItem>
+                  ))}
+                  {unconfiguredSchoolYears.map((schoolYear) => (
+                    <SelectItem key={`year:${schoolYear}`} value={`year:${schoolYear}`}>{schoolYear} / No configured semester</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -241,6 +270,9 @@ export function UploadPage() {
               </Select>
             </div>
           </div>
+          {schoolYearsError ? (
+            <p role="alert" className="text-sm text-muted-foreground">{schoolYearsError}</p>
+          ) : null}
           {hasActiveFilters ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-muted-foreground" role="status">
@@ -254,6 +286,7 @@ export function UploadPage() {
           ) : null}
           <RepositoryList
             uploads={filteredUploads}
+            uploadSchoolYears={uploadSchoolYears}
             admin={user?.role === "admin"}
             loading={loading}
             onChanged={refresh}
